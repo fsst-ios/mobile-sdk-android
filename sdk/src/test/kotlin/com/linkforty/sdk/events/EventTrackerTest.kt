@@ -43,7 +43,7 @@ class EventTrackerTest {
 
     @Test
     fun `trackEvent sends event to correct endpoint`() = runTest {
-        mockHttpClient.mockResponse = HttpResponse(200, """{"success": true}""".toByteArray())
+        mockHttpClient.mockResponse = HttpResponse(200, """{"eventId":"evt-1","acknowledged":true}""".toByteArray())
 
         sut.trackEvent("purchase", mapOf("product_id" to "123"))
 
@@ -91,7 +91,7 @@ class EventTrackerTest {
 
     @Test
     fun `trackRevenue sends revenue event`() = runTest {
-        mockHttpClient.mockResponse = HttpResponse(200, """{"success": true}""".toByteArray())
+        mockHttpClient.mockResponse = HttpResponse(200, """{"eventId":"evt-1","acknowledged":true}""".toByteArray())
 
         sut.trackRevenue(BigDecimal("29.99"), "USD")
 
@@ -107,7 +107,7 @@ class EventTrackerTest {
 
     @Test
     fun `trackRevenue includes amount and currency in properties`() = runTest {
-        mockHttpClient.mockResponse = HttpResponse(200, """{"success": true}""".toByteArray())
+        mockHttpClient.mockResponse = HttpResponse(200, """{"eventId":"evt-1","acknowledged":true}""".toByteArray())
 
         sut.trackRevenue(
             BigDecimal("9.99"),
@@ -152,7 +152,7 @@ class EventTrackerTest {
                 eventData = emptyMap()
             )
         )
-        mockHttpClient.mockResponse = HttpResponse(200, """{"success": true}""".toByteArray())
+        mockHttpClient.mockResponse = HttpResponse(200, """{"eventId":"evt-1","acknowledged":true}""".toByteArray())
 
         sut.flushQueue()
 

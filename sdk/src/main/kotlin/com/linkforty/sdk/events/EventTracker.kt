@@ -42,7 +42,7 @@ internal class EventTracker(
             installId = installId,
             eventName = name,
             eventData = properties ?: emptyMap(),
-            timestamp = Instant.now().toString()
+            timestamp = Instant.now().toEpochMilli()
         )
 
         // Try to send immediately

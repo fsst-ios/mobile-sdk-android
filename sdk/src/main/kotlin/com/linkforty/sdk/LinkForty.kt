@@ -122,8 +122,7 @@ class LinkForty private constructor() {
             val handler = DeepLinkHandler()
             handler.configure(
                 networkManager = networkManager,
-                fingerprintCollector = fingerprintCollector,
-                baseURL = config.baseURL
+                fingerprintCollector = fingerprintCollector
             )
             this.deepLinkHandler = handler
 
@@ -150,11 +149,7 @@ class LinkForty private constructor() {
 
     // -- Deep Linking --
 
-    /**
-     * Handles a deep link URI (App Link or custom scheme).
-     *
-     * @param uri Deep link URI to handle
-     */
+    /** URI your app received from the system (App Link or custom scheme). */
     fun handleDeepLink(uri: Uri) {
         if (!isInitialized) {
             LinkFortyLogger.log("SDK not initialized. Call initialize() first.")
@@ -163,11 +158,7 @@ class LinkForty private constructor() {
         deepLinkHandler?.handleDeepLink(uri)
     }
 
-    /**
-     * Registers a callback for deferred deep links (triggered on first launch after attributed install).
-     *
-     * @param callback Callback invoked with deep link data, or null for organic installs
-     */
+    /** After attributed install, first-launch payload (organic = null). */
     fun onDeferredDeepLink(callback: DeferredDeepLinkCallback) {
         if (!isInitialized) {
             LinkFortyLogger.log("SDK not initialized. Call initialize() first.")
@@ -176,11 +167,7 @@ class LinkForty private constructor() {
         deepLinkHandler?.onDeferredDeepLink(callback)
     }
 
-    /**
-     * Registers a callback for direct deep links (triggered when app opens from link).
-     *
-     * @param callback Callback invoked with URI and deep link data
-     */
+    /** Each time [handleDeepLink] finishes with parsed data. */
     fun onDeepLink(callback: DeepLinkCallback) {
         if (!isInitialized) {
             LinkFortyLogger.log("SDK not initialized. Call initialize() first.")
@@ -272,17 +259,7 @@ class LinkForty private constructor() {
     // -- Link Creation --
 
     /**
-     * Creates a short link programmatically.
-     *
-     * Requires an API key in [LinkFortyConfig].
-     * If [CreateLinkOptions.templateId] is provided, uses the dashboard endpoint (`POST /api/links`).
-     * Otherwise, uses the simplified SDK endpoint (`POST /api/sdk/v1/links`)
-     * which auto-selects the organization's most recent template.
-     *
-     * @param options Link creation options
-     * @return [CreateLinkResult] with the shareable URL, short code, and link ID
-     * @throws LinkFortyError.NotInitialized if SDK not initialized
-     * @throws LinkFortyError.MissingApiKey if no API key configured
+     * Creates a short link (requires API key). With [CreateLinkOptions.templateId]: `POST /api/links`; otherwise `POST /api/sdk/v1/links` if available.
      */
     suspend fun createLink(options: CreateLinkOptions): CreateLinkResult {
         if (!isInitialized) throw LinkFortyError.NotInitialized()

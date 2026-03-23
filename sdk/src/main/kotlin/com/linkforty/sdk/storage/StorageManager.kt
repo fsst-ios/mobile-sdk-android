@@ -3,6 +3,7 @@ package com.linkforty.sdk.storage
 import android.content.Context
 import android.content.SharedPreferences
 import com.linkforty.sdk.LinkFortyLogger
+import com.linkforty.sdk.models.AnyJsonAdapter
 import com.linkforty.sdk.models.DeepLinkData
 import com.squareup.moshi.Moshi
 
@@ -24,7 +25,9 @@ internal interface StorageManagerProtocol {
  */
 internal class StorageManager(
     context: Context,
-    private val moshi: Moshi = Moshi.Builder().build()
+    private val moshi: Moshi = Moshi.Builder()
+        .add(AnyJsonAdapter())
+        .build()
 ) : StorageManagerProtocol {
 
     private val prefs: SharedPreferences =

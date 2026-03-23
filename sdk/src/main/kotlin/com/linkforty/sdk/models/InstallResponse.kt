@@ -13,7 +13,7 @@ data class InstallResponse(
     /** Whether this install was attributed to a link click */
     val attributed: Boolean,
 
-    /** Confidence score for attribution (0-100) */
+    /** Confidence score for attribution (server-defined scale, often 0–1) */
     val confidenceScore: Double,
 
     /** Which fingerprint factors matched */

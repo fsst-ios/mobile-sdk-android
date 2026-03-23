@@ -39,8 +39,7 @@ class DeepLinkServerResolutionTest {
         sut = DeepLinkHandler()
         sut.configure(
             networkManager = mockNetwork,
-            fingerprintCollector = mockFingerprint,
-            baseURL = "https://go.example.com"
+            fingerprintCollector = mockFingerprint
         )
     }
 
@@ -64,8 +63,6 @@ class DeepLinkServerResolutionTest {
         return uri
     }
 
-    // -- Server-Side Resolution Tests --
-
     @Test
     fun `handleDeepLink resolves via server and delivers enriched data`() {
         val latch = CountDownLatch(1)
@@ -84,7 +81,7 @@ class DeepLinkServerResolutionTest {
             latch.countDown()
         }
 
-        val uri = mockUri(pathSegments = listOf("abc123"))
+        val uri = mockUri(pathSegments = listOf("android", "myapp", "abc123"))
         sut.handleDeepLink(uri)
 
         assertTrue(latch.await(2, TimeUnit.SECONDS), "Callback should be invoked")
@@ -106,7 +103,7 @@ class DeepLinkServerResolutionTest {
             latch.countDown()
         }
 
-        val uri = mockUri(pathSegments = listOf("abc123"))
+        val uri = mockUri(pathSegments = listOf("android", "myapp", "abc123"))
         sut.handleDeepLink(uri)
 
         assertTrue(latch.await(2, TimeUnit.SECONDS), "Callback should be invoked")
@@ -116,7 +113,7 @@ class DeepLinkServerResolutionTest {
     }
 
     @Test
-    fun `handleDeepLink with template slug resolves to correct endpoint`() {
+    fun `handleDeepLink template resolves to correct endpoint`() {
         val latch = CountDownLatch(1)
 
         mockNetwork.mockResponse = DeepLinkData(shortCode = "xyz789", deepLinkPath = "/product/789")
@@ -125,14 +122,14 @@ class DeepLinkServerResolutionTest {
             latch.countDown()
         }
 
-        val uri = mockUri(pathSegments = listOf("tmpl", "xyz789"))
+        val uri = mockUri(pathSegments = listOf("android", "myapp", "t", "tmpl", "xyz789"))
         sut.handleDeepLink(uri)
 
         assertTrue(latch.await(2, TimeUnit.SECONDS), "Callback should be invoked")
         val endpoint = mockNetwork.lastEndpoint ?: ""
         assertTrue(
-            endpoint.startsWith("/api/sdk/v1/resolve/tmpl/xyz789"),
-            "Endpoint should be /api/sdk/v1/resolve/tmpl/xyz789, got: $endpoint"
+            endpoint.startsWith("/api/sdk/v1/resolve/t/tmpl/xyz789"),
+            "Endpoint should be /api/sdk/v1/resolve/t/tmpl/xyz789, got: $endpoint"
         )
     }
 
@@ -149,7 +146,7 @@ class DeepLinkServerResolutionTest {
         }
 
         val uri = mockUri(
-            pathSegments = listOf("fallback123"),
+            pathSegments = listOf("android", "myapp", "fallback123"),
             queryParams = mapOf("utm_source" to "test")
         )
         sut.handleDeepLink(uri)
@@ -166,7 +163,6 @@ class DeepLinkServerResolutionTest {
         val latch = CountDownLatch(1)
         val receivedData = AtomicReference<DeepLinkData?>(null)
 
-        // Create a new handler without configure()
         val unconfiguredHandler = DeepLinkHandler()
 
         unconfiguredHandler.onDeepLink { _, data ->
@@ -197,7 +193,7 @@ class DeepLinkServerResolutionTest {
             latch.countDown()
         }
 
-        val uri = mockUri(pathSegments = listOf("fp123"))
+        val uri = mockUri(pathSegments = listOf("ios", "myapp", "fp123"))
         sut.handleDeepLink(uri)
 
         assertTrue(latch.await(2, TimeUnit.SECONDS), "Callback should be invoked")
@@ -210,7 +206,6 @@ class DeepLinkServerResolutionTest {
         assertTrue(endpoint.contains("fp_platform="), "Endpoint should contain fp_platform, got: $endpoint")
         assertTrue(endpoint.contains("fp_pv="), "Endpoint should contain fp_pv, got: $endpoint")
 
-        // Verify fingerprint was actually collected
         assertTrue(mockFingerprint.collectCalled, "Fingerprint should have been collected")
     }
 

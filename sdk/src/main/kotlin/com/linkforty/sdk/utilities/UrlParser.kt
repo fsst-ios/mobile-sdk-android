@@ -62,10 +62,7 @@ internal object UrlParser {
         return customParams
     }
 
-    /**
-     * Parses a URI into DeepLinkData.
-     * @return DeepLinkData with extracted information, null if no short code found
-     */
+    /** Last path segment + query params → [DeepLinkData] (fallback when resolve is not used). */
     fun parseDeepLink(uri: Uri): DeepLinkData? {
         val shortCode = extractShortCode(uri) ?: return null
         val utmParameters = extractUTMParameters(uri)

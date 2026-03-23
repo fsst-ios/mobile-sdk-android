@@ -14,21 +14,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.URLEncoder
 
-/**
- * Callback for deferred deep links (install attribution).
- * Parameter: Deep link data if attributed, null for organic installs.
- */
+/** Deferred install attribution (organic = null). */
 typealias DeferredDeepLinkCallback = (DeepLinkData?) -> Unit
 
-/**
- * Callback for direct deep links (App Links, custom schemes).
- * Parameters: the URI that opened the app, and parsed deep link data.
- */
+/** App opened via a deep link: `(uri, data)`. */
 typealias DeepLinkCallback = (Uri, DeepLinkData?) -> Unit
 
-/**
- * Handles deep linking and callbacks.
- */
+/** Deep-link entry ([handleDeepLink]) and deferred install payload. */
 internal class DeepLinkHandler {
 
     private val scope = CoroutineScope(Dispatchers.Default)
@@ -36,40 +28,20 @@ internal class DeepLinkHandler {
     private val deferredDeepLinkCallbacks = mutableListOf<DeferredDeepLinkCallback>()
     private val deepLinkCallbacks = mutableListOf<DeepLinkCallback>()
 
-    /** Network manager for server-side URL resolution */
     private var networkManager: NetworkManagerProtocol? = null
-
-    /** Fingerprint collector for resolution requests */
     private var fingerprintCollector: FingerprintCollectorProtocol? = null
 
-    /** Base URL for detecting LinkForty URLs */
-    private var baseURL: String? = null
-
-    /** Flag to track if deferred deep link has been delivered */
     private var deferredDeepLinkDelivered = false
-
-    /** Cached deferred deep link data */
     private var cachedDeferredDeepLink: DeepLinkData? = null
 
-    /**
-     * Configures the handler with network capabilities for server-side resolution.
-     */
     fun configure(
         networkManager: NetworkManagerProtocol,
-        fingerprintCollector: FingerprintCollectorProtocol,
-        baseURL: String
+        fingerprintCollector: FingerprintCollectorProtocol
     ) {
         this.networkManager = networkManager
         this.fingerprintCollector = fingerprintCollector
-        this.baseURL = baseURL
     }
 
-    // -- Deferred Deep Link (Install Attribution) --
-
-    /**
-     * Registers a callback for deferred deep links.
-     * If data is already cached, the callback is invoked immediately on the main thread.
-     */
     fun onDeferredDeepLink(callback: DeferredDeepLinkCallback) {
         synchronized(this) {
             deferredDeepLinkCallbacks.add(callback)
@@ -85,9 +57,6 @@ internal class DeepLinkHandler {
         }
     }
 
-    /**
-     * Delivers deferred deep link data to all registered callbacks.
-     */
     fun deliverDeferredDeepLink(deepLinkData: DeepLinkData?) {
         scope.launch {
             val callbacks = synchronized(this@DeepLinkHandler) {
@@ -95,7 +64,7 @@ internal class DeepLinkHandler {
                 deferredDeepLinkDelivered = true
 
                 LinkFortyLogger.log(
-                    "Delivering deferred deep link: ${deepLinkData?.shortCode ?: "organic"}"
+                    "Deferred deep link: ${deepLinkData?.shortCode ?: "organic"}"
                 )
 
                 deferredDeepLinkCallbacks.toList()
@@ -107,43 +76,33 @@ internal class DeepLinkHandler {
         }
     }
 
-    // -- Direct Deep Link (App Links, Custom Schemes) --
-
-    /**
-     * Registers a callback for direct deep links.
-     */
     fun onDeepLink(callback: DeepLinkCallback) {
         synchronized(this) {
             deepLinkCallbacks.add(callback)
         }
     }
 
-    /**
-     * Handles a deep link URI with server-side resolution.
-     */
+    /** URI that opened the app (App Link or custom scheme). */
     fun handleDeepLink(uri: Uri) {
         scope.launch {
-            LinkFortyLogger.log("Handling deep link: $uri")
+            LinkFortyLogger.log("Deep link: $uri")
 
-            // Parse locally first as fallback
             val localData = UrlParser.parseDeepLink(uri)
 
-            // Attempt server-side resolution if configured
             val resolvedData = if (networkManager != null && fingerprintCollector != null) {
                 resolveUrl(uri, fallback = localData)
             } else {
                 localData
             }
 
-            // Snapshot callbacks under lock, then deliver outside
             val callbacks = synchronized(this@DeepLinkHandler) {
                 deepLinkCallbacks.toList()
             }
 
             if (resolvedData != null) {
-                LinkFortyLogger.log("Parsed deep link: $resolvedData")
+                LinkFortyLogger.log("Link data: $resolvedData")
             } else {
-                LinkFortyLogger.log("Failed to parse deep link URL")
+                LinkFortyLogger.log("No link data for URI")
             }
 
             withContext(Dispatchers.Main) {
@@ -152,9 +111,6 @@ internal class DeepLinkHandler {
         }
     }
 
-    /**
-     * Clears all registered callbacks (for testing / reset).
-     */
     fun clearCallbacks() {
         synchronized(this) {
             deferredDeepLinkCallbacks.clear()
@@ -164,33 +120,33 @@ internal class DeepLinkHandler {
         }
     }
 
-    // -- Private --
+    /** Maps `/ios|android/{slug}/…` to `GET /api/sdk/v1/resolve/…`. */
+    internal fun buildResolvePath(pathSegments: List<String>): String? {
+        if (pathSegments.size < 3) return null
+        val plat = pathSegments[0]
+        if (plat != "ios" && plat != "android") return null
+        val rest = pathSegments.drop(2)
+        if (rest.isEmpty()) return null
+        val base = "/api/sdk/v1/resolve"
+        return when {
+            rest.size == 1 -> "$base/${rest[0]}"
+            rest[0] == "t" && rest.size >= 3 -> "$base/t/${rest[1]}/${rest[2]}"
+            else -> null
+        }
+    }
 
     private suspend fun resolveUrl(uri: Uri, fallback: DeepLinkData?): DeepLinkData? {
         val networkManager = networkManager ?: return fallback
         val fingerprintCollector = fingerprintCollector ?: return fallback
 
-        // Extract path segments
         val pathSegments = uri.pathSegments ?: return fallback
-        if (pathSegments.isEmpty()) return fallback
+        val resolvePath = buildResolvePath(pathSegments) ?: return fallback
 
-        // Build resolve path: /api/sdk/v1/resolve/{templateSlug?}/{shortCode}
-        val resolvePath = if (pathSegments.size >= 2) {
-            val templateSlug = pathSegments[pathSegments.size - 2]
-            val shortCode = pathSegments[pathSegments.size - 1]
-            "/api/sdk/v1/resolve/$templateSlug/$shortCode"
-        } else {
-            val shortCode = pathSegments[0]
-            "/api/sdk/v1/resolve/$shortCode"
-        }
-
-        // Collect fingerprint for query parameters
         val fingerprint = fingerprintCollector.collectFingerprint(
             attributionWindowHours = 168,
             deviceId = null
         )
 
-        // Build query string
         val queryString = listOf(
             "fp_tz" to fingerprint.timezone,
             "fp_lang" to fingerprint.language,
@@ -209,10 +165,10 @@ internal class DeepLinkHandler {
                 endpoint = endpoint,
                 method = HttpMethod.GET
             )
-            LinkFortyLogger.log("Server-side resolution succeeded for $uri")
+            LinkFortyLogger.log("Resolve OK: $uri")
             resolved
         } catch (e: Exception) {
-            LinkFortyLogger.log("Server-side resolution failed, using local parse: ${e.message}")
+            LinkFortyLogger.log("Resolve failed: ${e.message}")
             fallback
         }
     }

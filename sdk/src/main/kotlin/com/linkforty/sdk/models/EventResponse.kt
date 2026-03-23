@@ -3,10 +3,13 @@ package com.linkforty.sdk.models
 import com.squareup.moshi.JsonClass
 
 /**
- * Response from the event tracking endpoint.
+ * Response from `POST /api/sdk/v1/event`.
  */
 @JsonClass(generateAdapter = true)
 data class EventResponse(
-    /** Whether the event was successfully tracked */
-    val success: Boolean
+    /** Server-assigned event id */
+    val eventId: String,
+
+    /** Whether the event was accepted */
+    val acknowledged: Boolean
 )

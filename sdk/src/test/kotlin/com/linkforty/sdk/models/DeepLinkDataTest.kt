@@ -5,10 +5,13 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
+import java.time.Instant
 
 class DeepLinkDataTest {
 
-    private val moshi = Moshi.Builder().build()
+    private val moshi = Moshi.Builder()
+        .add(AnyJsonAdapter())
+        .build()
     private val adapter = moshi.adapter(DeepLinkData::class.java)
 
     @Test
@@ -19,11 +22,12 @@ class DeepLinkDataTest {
         assertNull(data.iosURL)
         assertNull(data.androidURL)
         assertNull(data.webURL)
+        assertNull(data.webFallbackURL)
         assertNull(data.utmParameters)
         assertNull(data.customParameters)
         assertNull(data.deepLinkPath)
         assertNull(data.appScheme)
-        assertNull(data.clickedAt)
+        assertNull(data.clickedAtMillis)
         assertNull(data.linkId)
     }
 
@@ -38,7 +42,7 @@ class DeepLinkDataTest {
             customParameters = mapOf("productId" to "789"),
             deepLinkPath = "/product/123",
             appScheme = "myapp",
-            clickedAt = "2025-01-15T10:30:00Z",
+            clickedAtMillis = 1_704_067_200_000L,
             linkId = "link-uuid-123"
         )
 
@@ -50,35 +54,34 @@ class DeepLinkDataTest {
         assertEquals("789", data.customParameters?.get("productId"))
         assertEquals("/product/123", data.deepLinkPath)
         assertEquals("myapp", data.appScheme)
-        assertEquals("2025-01-15T10:30:00Z", data.clickedAt)
+        assertEquals(1_704_067_200_000L, data.clickedAtMillis)
         assertEquals("link-uuid-123", data.linkId)
     }
 
     @Test
-    fun `clickedAtDate parses ISO 8601 string`() {
+    fun `clickedAtDate parses millis`() {
         val data = DeepLinkData(
             shortCode = "abc",
-            clickedAt = "2025-01-15T10:30:00Z"
+            clickedAtMillis = 1_704_067_200_000L
         )
 
         val instant = data.clickedAtDate()
         assertNotNull(instant)
+        assertEquals(Instant.ofEpochMilli(1_704_067_200_000L), instant)
     }
 
     @Test
-    fun `clickedAtDate returns null for invalid string`() {
-        val data = DeepLinkData(
-            shortCode = "abc",
-            clickedAt = "not-a-date"
-        )
-
-        assertNull(data.clickedAtDate())
-    }
-
-    @Test
-    fun `clickedAtDate returns null when clickedAt is null`() {
+    fun `clickedAtDate returns null when clickedAtMillis is null`() {
         val data = DeepLinkData(shortCode = "abc")
         assertNull(data.clickedAtDate())
+    }
+
+    @Test
+    fun `resolvedWebURL prefers webUrl over webFallbackUrl`() {
+        val a = DeepLinkData(shortCode = "a", webURL = "https://w", webFallbackURL = "https://f")
+        assertEquals("https://w", a.resolvedWebURL())
+        val b = DeepLinkData(shortCode = "b", webFallbackURL = "https://f")
+        assertEquals("https://f", b.resolvedWebURL())
     }
 
     @Test
@@ -107,7 +110,8 @@ class DeepLinkDataTest {
                 "webUrl": "https://web.example.com",
                 "deepLinkPath": "/product/123",
                 "appScheme": "myapp",
-                "linkId": "uuid-123"
+                "linkId": "uuid-123",
+                "clickedAt": 1704067200000
             }
         """.trimIndent()
 
@@ -120,6 +124,7 @@ class DeepLinkDataTest {
         assertEquals("/product/123", data.deepLinkPath)
         assertEquals("myapp", data.appScheme)
         assertEquals("uuid-123", data.linkId)
+        assertEquals(1_704_067_200_000L, data.clickedAtMillis)
     }
 
     @Test

@@ -78,7 +78,7 @@ class StorageManagerTest {
                 content = "banner"
             ),
             customParameters = mapOf("productId" to "789", "color" to "blue"),
-            clickedAt = "2025-01-15T10:30:00Z",
+            clickedAtMillis = 1_736_947_800_000L,
             linkId = "link-uuid-123"
         )
 

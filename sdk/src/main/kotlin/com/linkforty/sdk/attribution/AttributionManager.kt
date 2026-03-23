@@ -9,7 +9,7 @@ import com.linkforty.sdk.network.request
 import com.linkforty.sdk.storage.StorageManagerProtocol
 
 /**
- * Manages install attribution and deferred deep linking.
+ * Install attribution and deferred install payload.
  */
 internal class AttributionManager(
     private val networkManager: NetworkManagerProtocol,
@@ -52,7 +52,7 @@ internal class AttributionManager(
         // Cache deep link data if attributed
         if (response.deepLinkData != null) {
             storageManager.saveInstallData(response.deepLinkData)
-            LinkFortyLogger.log("Install attributed with confidence: ${response.confidenceScore}%")
+            LinkFortyLogger.log("Install attributed with confidence: ${response.confidenceScore}")
         } else {
             LinkFortyLogger.log("Organic install (no attribution)")
         }

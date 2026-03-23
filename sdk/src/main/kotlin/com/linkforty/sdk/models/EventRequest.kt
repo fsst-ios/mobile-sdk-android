@@ -3,10 +3,8 @@ package com.linkforty.sdk.models
 import com.squareup.moshi.FromJson
 import com.squareup.moshi.JsonClass
 import com.squareup.moshi.ToJson
-import java.time.Instant
-
 /**
- * Request payload for tracking events.
+ * Request payload for tracking events (`POST /api/sdk/v1/event`).
  */
 @JsonClass(generateAdapter = true)
 data class EventRequest(
@@ -19,8 +17,8 @@ data class EventRequest(
     /** Custom event properties (must be JSON-serializable) */
     val eventData: Map<String, @JvmSuppressWildcards Any>,
 
-    /** ISO 8601 timestamp of when the event occurred */
-    val timestamp: String = Instant.now().toString()
+    /** Event time in Unix milliseconds (UTC). If omitted, server uses receive time. */
+    val timestamp: Long? = null
 )
 
 /**
